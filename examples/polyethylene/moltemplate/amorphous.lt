@@ -1,0 +1,24 @@
+# =====================================================================
+#  amorphous.lt  --  24 x PE100 starting structure for the Tg scan
+# =====================================================================
+#  24 extended PE100 chains on a loose, widely spaced grid (low initial
+#  density). cool_tg.in then melts and compresses them at 500 K under NPT
+#  into an amorphous melt before cooling. Starting sparse and letting NPT
+#  collapse the box avoids atom-overlap crashes during minimization.
+#
+#  Force field: L-OPLS (loplsaa2024.lt, bundled with Moltemplate), which
+#  refines the alkane torsions that control chain mobility and so Tg.
+# =====================================================================
+
+import "pe100.lt"
+
+# 4 x 6 grid in y-z, chains along x (~124 Angstrom long). The 30 Angstrom
+# lateral spacing guarantees no initial overlap.
+pe_chains = new PE100 [4].move(0, 30.0, 0)
+                      [6].move(0, 0, 30.0)
+
+write_once("Data Boundary") {
+  -10.0   135.0   xlo xhi
+  -15.0   135.0   ylo yhi
+  -15.0   195.0   zlo zhi
+}

@@ -1,0 +1,19 @@
+import "loplsaa2024.lt"
+
+CH3 inherits OPLSAA {
+  write("Data Atoms") {
+    $atom:c  $mol:... @atom:54L    0.0   0.000000   0.000000   0.000000
+    $atom:h1 $mol:... @atom:60LCH3 0.0   0.000000   0.631044   0.892431
+    $atom:h2 $mol:... @atom:60LCH3 0.0   0.000000   0.631044  -0.892431
+    $atom:h3 $mol:... @atom:60LCH3 0.0  -0.892431  -0.631044   0.000000
+  }
+
+  write('Data Bond List') {
+    $bond:ch1 $atom:c $atom:h1
+    $bond:ch2 $atom:c $atom:h2
+    $bond:ch3 $atom:c $atom:h3
+  }
+}
+
+# Match the same Y-shift used in ch2.lt so CH3 caps line up with the CH2 backbone
+CH3.move(0, 0.4431, 0)

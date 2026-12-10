@@ -1,0 +1,7 @@
+{
+  "column": "msd_com",
+  "D": 0.0021640626143046853,
+  "alpha": 0.965,
+  "fit_from_time": 1250.0,
+  "command": "polymd diffusion msd.dat --json diffusion.json --plot msd.png"
+}

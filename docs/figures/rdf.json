@@ -1,0 +1,15 @@
+{
+  "melt (T = 1.0)": {
+    "r_peak": 1.0875,
+    "g_peak": 1.816,
+    "r_min": 1.5125,
+    "coordination": 10.48
+  },
+  "glass (T = 0.2)": {
+    "r_peak": 1.0875,
+    "g_peak": 3.717,
+    "r_min": 1.4125,
+    "coordination": 11.0
+  },
+  "command": "polymd rdf rdf_melt.dat rdf_glass.dat --labels 'melt (T = 1.0)' 'glass (T = 0.2)' --json rdf.json --plot rdf.png"
+}

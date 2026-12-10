@@ -1,0 +1,30 @@
+# =====================================================================
+#  crystal.lt  --  24 x PE100 crystal seed for the Tm scan
+# =====================================================================
+#  The 24 all-trans PE100 chains are packed parallel and in register, so
+#  the run starts from an ordered crystal. The chain repeat
+#  (2 x 1.253 = 2.506 Angstrom) is close to PE's crystallographic c-axis
+#  (2.54 Angstrom).
+#
+#  Lateral spacings dy = 4.45, dz = 4.70 Angstrom are close to the PE
+#  lattice (a ~ 7.4, b ~ 4.93; chains on a roughly (a/2) x b net).
+#  Anisotropic NPT in heat_tm.in relaxes them to the equilibrium spacing,
+#  so the exact values are not critical; what matters is that the chains
+#  start parallel, in register and close-packed.
+#
+#  Caveat: 24 chains is a small crystal. Finite-size effects can lower the
+#  melting point, so treat the resulting Tm as semi-quantitative.
+# =====================================================================
+
+import "pe100.lt"
+
+pe_crystal = new PE100 [4].move(0, 4.45, 0)
+                       [6].move(0, 0, 4.70)
+
+# Box fits the packed chains with no vacuum, so the crystal is space-filling
+# under periodic boundaries. x spans the chain length plus a small gap.
+write_once("Data Boundary") {
+  0.0     125.3    xlo xhi
+  -2.225  16.025   ylo yhi
+  -2.35   25.85    zlo zhi
+}

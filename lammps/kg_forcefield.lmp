@@ -1,0 +1,17 @@
+# Kremer-Grest bead-spring polymer model, reduced Lennard-Jones units.
+# Included by every deck after read_data so all stages share one model.
+#
+# Non-bonded: LJ 12-6, cutoff 2.5 sigma, energy-shifted (attractive tail
+#             kept so the melt vitrifies on cooling).
+# Bonded:     FENE, K = 30 eps/sigma^2, R0 = 1.5 sigma, plus the WCA core.
+
+pair_style      lj/cut 2.5
+pair_modify     shift yes
+pair_coeff      1 1 1.0 1.0 2.5
+
+bond_style      fene
+bond_coeff      1 30.0 1.5 1.0 1.0
+special_bonds   fene
+
+neighbor        0.4 bin
+neigh_modify    every 1 delay 0 check yes

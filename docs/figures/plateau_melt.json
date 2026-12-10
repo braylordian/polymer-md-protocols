@@ -1,0 +1,11 @@
+{
+  "column": "Density",
+  "window_steps": 50000.0,
+  "covered_steps": 50000.0,
+  "mean": 0.8815220339215685,
+  "relative_drift": -0.0015843534134088685,
+  "tolerance": 0.005,
+  "passed": true,
+  "note": "",
+  "command": "polymd plateau equilibrate.log --column Density --window 50000 --json plateau_melt.json"
+}

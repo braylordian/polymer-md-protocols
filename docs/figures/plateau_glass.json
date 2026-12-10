@@ -1,0 +1,11 @@
+{
+  "column": "Density",
+  "window_steps": 5000.0,
+  "covered_steps": 5000.0,
+  "mean": 1.0700291,
+  "relative_drift": 0.0004287139140761586,
+  "tolerance": 0.005,
+  "passed": true,
+  "note": "",
+  "command": "polymd plateau tensile.log --run 0 --column Density --window 5000 --json plateau_glass.json"
+}

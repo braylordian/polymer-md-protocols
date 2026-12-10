@@ -1,0 +1,37 @@
+# Chain dynamics: mean-squared displacement of beads and of chain centers.
+#
+# Writes time, bead MSD and chain center-of-mass MSD to `table`
+# (analyse with `polymd diffusion`; D comes from the chain MSD by default).
+
+variable data    index melt.data
+variable ff      index kg_forcefield.lmp
+variable T       index 1.0
+variable P       index 0.0
+variable nequil  index 5000
+variable nrun    index 100000
+variable nevery  index 500
+variable seed    index 2468
+variable table   index msd.dat
+
+units           lj
+atom_style      bond
+boundary        p p p
+read_data       ${data}
+include         ${ff}
+timestep        0.005
+thermo          5000
+
+velocity        all create ${T} ${seed} dist gaussian
+fix             md all npt temp ${T} ${T} 0.5 iso ${P} ${P} 5.0
+thermo_style    custom step temp press density pe
+run             ${nequil}
+
+reset_timestep  0
+compute         bead all msd com yes
+compute         chains all chunk/atom molecule
+compute         cmsd all msd/chunk chains
+variable        time    equal step*dt
+variable        msd     equal c_bead[4]
+variable        msd_com equal ave(c_cmsd[4])
+fix             out all ave/time ${nevery} 1 ${nevery} v_time v_msd v_msd_com file ${table}
+run             ${nrun}

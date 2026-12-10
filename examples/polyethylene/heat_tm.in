@@ -1,0 +1,90 @@
+# =====================================================================
+#  heat_tm.in  --  heating scan, crystalline PE  ->  Tm
+# =====================================================================
+#  Needs crystal.data and crystal.in.settings (see build step in
+#  run_example.sh). Same zero-charge, no-PPPM approximation as cool_tg.in.
+#
+#  Protocol:
+#    1. Minimize, then settle the crystal gently at T_lo (low T keeps the
+#       lattice ordered).
+#    2. Heat in steps of T_step. At each stage, equilibrate n_equil steps,
+#       then average density, volume and enthalpy over the whole n_prod
+#       window and append one row to `table`.
+#  Melting shows up as a jump in specific volume over one step, not the
+#  gradual change in slope seen at Tg (analyse with `polymd tm`).
+#
+#  Barostat: the crystal box is strongly anisotropic (~125 x 18 x 28 A,
+#  chains along x), so x, y and z are barostatted independently ("aniso").
+#  An isotropic barostat would distort it.
+#
+#  Check the first stage's density: if it is already far below the crystal
+#  value, the lattice did not survive the settle step and Tm is unreliable.
+# =====================================================================
+
+variable data      index crystal.data
+variable settings  index crystal.in.settings
+variable T_lo      index 300        # K
+variable T_hi      index 480        # K
+variable T_step    index 20         # K
+variable P         index 1.0        # atm
+variable n_settle  index 2000000    # 2 ns at T_lo before heating
+variable n_equil   index 2000000    # 2 ns equilibration per stage
+variable n_prod    index 2000000    # 2 ns averaging per stage
+variable n_min     index 1000       # max minimizer iterations
+variable n_every   index 100
+variable seed      index 4928459
+variable table     index heating.dat
+variable out       index pe_melted.data
+
+units           real
+atom_style      full
+bond_style      harmonic
+angle_style     harmonic
+dihedral_style  opls
+improper_style  cvff
+pair_style      lj/charmm/coul/charmm 9.0 11.0
+pair_modify     mix geometric
+special_bonds   lj/coul 0.0 0.0 0.5
+
+read_data       ${data}
+include         ${settings}
+set             type * charge 0.0
+
+neighbor        2.0 bin
+neigh_modify    delay 0 every 1 check yes
+timestep        1.0
+thermo          5000
+thermo_style    custom step temp etotal vol density press enthalpy pxx pyy pzz
+
+# -------- gentle settle at T_lo (preserve the crystal) -------------------
+velocity        all create ${T_lo} ${seed} mom yes rot yes dist gaussian
+minimize        1.0e-4 1.0e-6 ${n_min} 10000
+reset_timestep  0
+fix             md all npt temp ${T_lo} ${T_lo} 100.0 aniso ${P} ${P} 1000.0
+run             ${n_settle}
+unfix           md
+
+# -------- heating ladder -------------------------------------------------
+variable        nT   equal floor((${T_hi}-${T_lo})/${T_step}+0.5)+1
+variable        nrep equal ${n_prod}/${n_every}
+variable        dens equal density
+variable        vol  equal vol
+variable        enth equal enthalpy
+print           "# T density volume enthalpy" file ${table} screen no
+
+variable        i loop ${nT}
+label           scan
+  variable      T equal ${T_lo}+(${i}-1)*${T_step}
+  print         "HEATING STAGE: ${T} K"
+  fix           md all npt temp ${T} ${T} 100.0 aniso ${P} ${P} 1000.0
+  run           ${n_equil}
+  reset_timestep 0
+  fix           avg all ave/time ${n_every} ${nrep} ${n_prod} v_dens v_vol v_enth
+  run           ${n_prod}
+  print         "${T} $(f_avg[1]) $(f_avg[2]) $(f_avg[3])" append ${table} screen no
+  unfix         avg
+  unfix         md
+  next          i
+jump            SELF scan
+
+write_data      ${out} nocoeff

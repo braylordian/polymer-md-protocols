@@ -1,0 +1,55 @@
+# Simulated DSC: step-wise cooling at constant pressure.
+#
+# At each temperature the system is equilibrated for `neq` steps, then density,
+# volume and potential energy are averaged over `nprod` steps and appended to
+# `table` as one row. A kink in specific volume vs T marks the glass
+# transition (fit with `polymd tg`).
+#
+# Effective cooling rate = dT / ((neq + nprod) * dt).
+
+variable data    index melt.data
+variable ff      index kg_forcefield.lmp
+variable Thi     index 0.8
+variable Tlo     index 0.2
+variable dT      index 0.05
+variable P       index 0.0
+variable neq     index 10000
+variable nprod   index 10000
+variable nevery  index 10
+variable seed    index 4321
+variable table   index cooling.dat
+variable out     index glass.data
+
+units           lj
+atom_style      bond
+boundary        p p p
+read_data       ${data}
+include         ${ff}
+timestep        0.005
+thermo          1000
+thermo_style    custom step temp press density pe
+
+variable        nT   equal floor((${Thi}-${Tlo})/${dT}+0.5)+1
+variable        nrep equal ${nprod}/${nevery}
+variable        dens equal density
+variable        vol  equal vol
+variable        epot equal pe
+
+velocity        all create ${Thi} ${seed} dist gaussian
+print           "# T density volume pe" file ${table} screen no
+
+variable        i loop ${nT}
+label           scan
+  variable      T equal ${Thi}-(${i}-1)*${dT}
+  fix           md all npt temp ${T} ${T} 0.5 iso ${P} ${P} 5.0
+  run           ${neq}
+  reset_timestep 0
+  fix           avg all ave/time ${nevery} ${nrep} ${nprod} v_dens v_vol v_epot
+  run           ${nprod}
+  print         "${T} $(f_avg[1]) $(f_avg[2]) $(f_avg[3])" append ${table} screen no
+  unfix         avg
+  unfix         md
+  next          i
+jump            SELF scan
+
+write_data      ${out} nocoeff

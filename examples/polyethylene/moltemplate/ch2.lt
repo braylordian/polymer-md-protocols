@@ -1,0 +1,16 @@
+import "loplsaa2024.lt"
+
+CH2 inherits OPLSAA {
+  write("Data Atoms") {
+    $atom:c  $mol:... @atom:57L    0.0   0.000000   0.000000   0.000000
+    $atom:h1 $mol:... @atom:60LCH2 0.0   0.000000   0.631044   0.892431
+    $atom:h2 $mol:... @atom:60LCH2 0.0   0.000000   0.631044  -0.892431
+  }
+  
+  write('Data Bond List') {
+    $bond:ch1 $atom:c $atom:h1
+    $bond:ch2 $atom:c $atom:h2
+  }
+}
+# Shift the unit slightly so the carbon isn't at 0,0,0, making chain building easier
+CH2.move(0, 0.4431, 0)

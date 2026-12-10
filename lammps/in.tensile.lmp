@@ -1,0 +1,54 @@
+# Uniaxial tension of a glass at constant strain rate.
+#
+# The box is stretched along x at engineering strain rate `rate` while the
+# lateral directions (y, z) are held at pressure P, so the sample can contract.
+# Writes engineering strain, tensile stress (-pxx) and the two lateral
+# strains to `table` (analyse with `polymd tensile`; the lateral strains give
+# Poisson's ratio). Output averages every step of each interval
+# (nevery x nrepeat = nfreq), so no simulated dynamics is thrown away.
+
+variable data        index glass.data
+variable ff          index kg_forcefield.lmp
+variable T           index 0.2
+variable P           index 0.0
+variable rate        index 1.0e-3
+variable strain_max  index 0.3
+variable nequil      index 10000
+variable nevery      index 10
+variable nrepeat     index 10
+variable nfreq       index 100
+variable thermo_every index 500
+variable seed        index 999
+variable table       index stress_strain.dat
+
+units           lj
+atom_style      bond
+boundary        p p p
+read_data       ${data}
+include         ${ff}
+timestep        0.005
+thermo          ${thermo_every}
+
+# Re-equilibrate at the test temperature.
+velocity        all create ${T} ${seed} dist gaussian
+fix             md all npt temp ${T} ${T} 0.5 iso ${P} ${P} 5.0
+thermo_style    custom step temp press density pe
+run             ${nequil}
+unfix           md
+
+# Deform.
+reset_timestep  0
+variable        L0 equal $(lx)
+variable        Ly0 equal $(ly)
+variable        Lz0 equal $(lz)
+variable        strain equal (lx-v_L0)/v_L0
+variable        strain_y equal (ly-v_Ly0)/v_Ly0
+variable        strain_z equal (lz-v_Lz0)/v_Lz0
+variable        stress equal -pxx
+variable        nsteps equal floor(${strain_max}/(${rate}*dt)+0.5)
+
+fix             md all npt temp ${T} ${T} 0.5 y ${P} ${P} 5.0 z ${P} ${P} 5.0 couple none
+fix             pull all deform 1 x erate ${rate} units box remap x
+fix             avg all ave/time ${nevery} ${nrepeat} ${nfreq} v_strain v_stress v_strain_y v_strain_z file ${table}
+thermo_style    custom step temp v_strain v_stress pyy pzz density
+run             ${nsteps}

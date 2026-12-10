@@ -1,0 +1,9 @@
+{
+  "Tg": 0.4624,
+  "alpha_glass": 0.153015,
+  "alpha_melt": 0.298276,
+  "rms_residual": 0.0010516901590455878,
+  "n_points": 13,
+  "units": "lj",
+  "command": "polymd tg cooling.dat --json tg.json --plot cooling.png"
+}

@@ -1,0 +1,35 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    name: Analysis unit tests (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.10", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: pip install -e ".[dev]"
+      - run: pytest -m "not slow" -v
+
+  lammps-smoke:
+    name: LAMMPS + Moltemplate end-to-end tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install package, LAMMPS (PyPI build), its MPI runtime, and Moltemplate
+        run: pip install -e ".[dev]" lammps mpich moltemplate
+      - name: Put the MPI library on the loader path
+        run: echo "LD_LIBRARY_PATH=$(python -c 'import sys; print(sys.prefix)')/lib" >> "$GITHUB_ENV"
+      - run: lmp -h | head -n 3
+      - run: pytest -m slow -v

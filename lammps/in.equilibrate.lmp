@@ -1,0 +1,56 @@
+# Equilibrate a bead-spring melt built by `polymd build`.
+#
+# Stage 1  soft push-off: a soft repulsion is ramped up while moves are capped,
+#          which removes overlaps between randomly placed chains.
+# Stage 2  switch to the full LJ + FENE model, still with capped moves.
+# Stage 3  NPT at the melt temperature; writes the equilibrated melt.
+#
+# Every variable can be overridden on the command line, e.g.
+#   lmp -in in.equilibrate.lmp -var neq 200000
+
+variable data    index melt_init.data
+variable ff      index kg_forcefield.lmp
+variable T       index 1.0
+variable P       index 0.0
+variable nsoft   index 20000
+variable nrelax  index 5000
+variable neq     index 100000
+variable thermo_every index 1000
+variable seed    index 12345
+variable out     index melt.data
+
+units           lj
+atom_style      bond
+boundary        p p p
+read_data       ${data}
+include         ${ff}
+timestep        0.005
+thermo          ${thermo_every}
+
+# ---- Stage 1: soft push-off -------------------------------------------------
+pair_style      soft 1.122462
+pair_coeff      * * 0.0
+comm_modify     cutoff 2.5      # ghost atoms must cover a stretched FENE bond
+variable        A equal ramp(0.0,60.0)
+fix             push all adapt 1 pair soft a * * v_A
+velocity        all create ${T} ${seed} dist gaussian
+fix             cap all nve/limit 0.05
+fix             bath all langevin ${T} ${T} 1.0 ${seed}
+thermo_style    custom step temp pe ebond
+run             ${nsoft}
+unfix           push
+
+# ---- Stage 2: full model, moves still capped --------------------------------
+include         ${ff}
+comm_modify     cutoff 0.0      # back to default: the LJ cutoff now covers bonds
+run             ${nrelax}
+unfix           cap
+unfix           bath
+
+# ---- Stage 3: NPT melt -------------------------------------------------------
+reset_timestep  0
+fix             md all npt temp ${T} ${T} 0.5 iso ${P} ${P} 5.0
+thermo_style    custom step temp press density pe ebond
+run             ${neq}
+
+write_data      ${out} nocoeff

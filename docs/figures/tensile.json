@@ -1,0 +1,10 @@
+{
+  "modulus": 43.258,
+  "yield_stress": 1.4192,
+  "yield_strain": 0.0533,
+  "flow_stress": 1.2315,
+  "toughness": 0.3446,
+  "elongation_at_break": null,
+  "poisson_ratio": 0.385,
+  "command": "polymd tensile stress_strain.dat --json tensile.json --plot tensile.png"
+}

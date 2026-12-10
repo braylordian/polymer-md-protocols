@@ -1,0 +1,92 @@
+# =====================================================================
+#  cool_tg.in  --  simulated DSC cooling scan, amorphous PE  ->  Tg
+# =====================================================================
+#  Needs amorphous.data and amorphous.in.settings (see build step in
+#  run_example.sh).
+#
+#  Approximation -- no long-range electrostatics:
+#    L-OPLS gives the alkane atoms small partial charges. For neat PE they
+#    contribute negligibly to Tg, so they are set to zero and PPPM (the main
+#    cost) is skipped. The styles are declared here with short-range
+#    coul/charmm instead of including amorphous.in.init, which would turn
+#    PPPM back on. Only the settings file (coefficients) is included.
+#
+#  Protocol:
+#    1. Minimize, then melt and compress at T_hi under NPT.
+#    2. Cool in steps of T_step. At each stage, equilibrate n_equil steps,
+#       then average density, volume and enthalpy over the whole n_prod
+#       window and append one row to `table`.
+#  Quick coarse pass: shorten n_equil / n_prod to find the kink, then rerun
+#  a narrow T_hi..T_lo window at full length.
+#
+#  Every variable can be overridden: lmp -in cool_tg.in -var n_prod 500000
+# =====================================================================
+
+variable data      index amorphous.data
+variable settings  index amorphous.in.settings
+variable T_hi      index 500        # K
+variable T_lo      index 100        # K
+variable T_step    index 20         # K
+variable P         index 1.0        # atm
+variable n_melt    index 2000000    # 2 ns melt/compress at T_hi (1 fs steps)
+variable n_equil   index 2000000    # 2 ns equilibration per stage
+variable n_prod    index 2000000    # 2 ns averaging per stage
+variable n_min     index 1000       # max minimizer iterations
+variable n_every   index 100
+variable seed      index 4928459
+variable table     index cooling.dat
+variable out       index pe_glass.data
+
+# -------- styles (declared here, not from amorphous.in.init) -----------
+units           real
+atom_style      full
+bond_style      harmonic
+angle_style     harmonic
+dihedral_style  opls
+improper_style  cvff
+pair_style      lj/charmm/coul/charmm 9.0 11.0
+pair_modify     mix geometric
+special_bonds   lj/coul 0.0 0.0 0.5
+
+read_data       ${data}
+include         ${settings}
+set             type * charge 0.0
+
+neighbor        2.0 bin
+neigh_modify    delay 0 every 1 check yes
+timestep        1.0
+thermo          5000
+thermo_style    custom step temp etotal vol density press enthalpy
+
+# -------- melt and compress at T_hi -------------------------------------
+velocity        all create ${T_hi} ${seed} mom yes rot yes dist gaussian
+minimize        1.0e-4 1.0e-6 ${n_min} 10000
+reset_timestep  0
+fix             md all npt temp ${T_hi} ${T_hi} 100.0 iso ${P} ${P} 1000.0
+run             ${n_melt}
+unfix           md
+
+# -------- cooling ladder -------------------------------------------------
+variable        nT   equal floor((${T_hi}-${T_lo})/${T_step}+0.5)+1
+variable        nrep equal ${n_prod}/${n_every}
+variable        dens equal density
+variable        vol  equal vol
+variable        enth equal enthalpy
+print           "# T density volume enthalpy" file ${table} screen no
+
+variable        i loop ${nT}
+label           scan
+  variable      T equal ${T_hi}-(${i}-1)*${T_step}
+  print         "COOLING STAGE: ${T} K"
+  fix           md all npt temp ${T} ${T} 100.0 iso ${P} ${P} 1000.0
+  run           ${n_equil}
+  reset_timestep 0
+  fix           avg all ave/time ${n_every} ${nrep} ${n_prod} v_dens v_vol v_enth
+  run           ${n_prod}
+  print         "${T} $(f_avg[1]) $(f_avg[2]) $(f_avg[3])" append ${table} screen no
+  unfix         avg
+  unfix         md
+  next          i
+jump            SELF scan
+
+write_data      ${out} nocoeff
